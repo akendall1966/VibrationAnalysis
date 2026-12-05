@@ -1,10 +1,49 @@
-# ADXL345 RP2040 USB Firmware
+# Affordable Vibration Analysis Toolkit
 
-This project replaces Klipper on the BIGTREETECH ADXL345 V2 board with a USB CDC sensor device. It uses hardware SPI1, the ADXL345 FIFO, and a binary USB protocol. The default configuration is 3,200 samples/s, ±16 g, full-resolution format, and a 16-sample FIFO watermark.
+This project is a suite of tools for vibration measurement and analysis using
+readily available, low-cost hardware. It targets the BIGTREETECH (BTT) ADXL345
+V2 board, using custom firmware for its RP2040 to stream accelerometer data to
+a computer, plus Python client applications to capture and analyze that data.
 
-The firmware reports raw signed axis counts. It does not convert values to g or perform FFTs. The logger should retain the configuration metadata and apply calibration and analysis offline.
+The workflow is designed to be approachable: configure and capture a
+measurement, save it as CSV, then inspect its waveform and frequency spectrum
+and export plots. The firmware and applications are intended for experimentation
+and evaluation; validate measurements against a known source and suitable
+instrumentation before relying on them for critical work.
 
-## Hardware
+## Project map
+
+| Component | Purpose |
+|---|---|
+| RP2040 firmware | Reads the ADXL345 FIFO and streams timestamped blocks of raw XYZ samples over USB CDC. Supports continuous and triggered capture, sensor events, status, and self-test. |
+| Desktop datalogger | Configures the device, discovers or selects its serial port, starts/stops capture, and writes samples and metadata to CSV. |
+| Desktop analysis app | Loads capture CSVs, reports data-quality issues, calculates FFT spectra and peak/harmonic summaries, plots waveforms, and exports PNG images. |
+| Command-line tools | Provides Python CSV logging and spectrum analysis for scripts and terminal workflows. |
+
+## Typical workflow
+
+1. Build and flash the firmware to the BTT ADXL345 V2 board.
+2. Install and launch the [desktop datalogger](clientApps/adxl345_datalogger/README.md),
+   configure acquisition, and save a capture as CSV.
+3. Open that CSV in the [desktop analysis app](clientApps/adxl345_analysis/README.md),
+   choose the time interval and axes, analyze the vibration signature, and
+   export plots as PNG.
+
+The firmware, CSV format, and host tools are described below. The UI apps can
+also be used independently with existing compatible captures.
+
+## Hardware and firmware
+
+The custom firmware replaces Klipper on the BTT ADXL345 V2 board with a USB CDC
+sensor device. It uses hardware SPI1, the ADXL345 FIFO, and a binary USB
+protocol. The default configuration is 3,200 samples/s, ±16 g, full-resolution
+format, and a 16-sample FIFO watermark.
+
+The firmware reports raw signed axis counts. It does not convert values to g
+or perform FFTs; the capture app preserves configuration metadata, and analysis
+is performed offline.
+
+### Hardware
 
 | Function | GPIO |
 |---|---:|
@@ -20,7 +59,7 @@ The event-detection thresholds are conservative defaults in `adxl345.c`; tune th
 
 After measurement starts, the firmware waits for the selected ODR's sensor wake-up time and clears the FIFO before accepting samples. This prevents startup transients from entering captures.
 
-## Build
+### Build
 
 Requirements:
 
@@ -38,7 +77,7 @@ cmake --build build
 
 The UF2 image is generated under `build` when `picotool` is installed and available on `PATH`. Preserve the original Klipper firmware and confirm the board's bootloader/recovery method before flashing. The project currently uses development USB IDs (`0xCAFE:0x4010`); replace them with assigned VID/PID values before distributing firmware.
 
-## Capture workflow
+### Firmware capture capabilities
 
 1. Send `CONFIG` while idle to select ODR, range, watermark, ADXL345 event mask, software trigger threshold, and pre/post-trigger sample counts.
 2. Send `START` for continuous streaming or `ARM_TRIGGER` for triggered capture.
@@ -49,7 +88,9 @@ Triggered mode supports an optional software peak threshold and ADXL345 activity
 
 `SELF_TEST` is available only while idle and at 100–800 Hz or 3,200 Hz. It returns the raw X/Y/Z stimulated-minus-baseline deltas; the host should compare them to the datasheet limits for the actual supply, range and operating conditions. It does not report a pass/fail verdict.
 
-## Python CSV logger
+## Host tools and applications
+
+### Command-line logger and analyzer
 
 `../Testing/adxl345_logger.py` is a command-line host logger. It uses `pyserial`, starts continuous acquisition with the device's current configuration, writes one CSV row per XYZ sample, and stops/drains buffered data on Ctrl+C or after an optional duration. The default output is a timestamped CSV in the current directory.
 
@@ -69,7 +110,7 @@ py ..\Testing\analyze_adxl345.py vibration.csv --start-sec 2 --end-sec 12
 
 The default 3,200 Hz ODR has a 1,600 Hz Nyquist frequency; a 10-second analysis interval gives approximately 0.1 Hz FFT-bin spacing. The spectrum is in raw counts. Remove startup/transient portions with the time options and use a known vibration source to validate frequency and amplitude before relying on measurements.
 
-## Desktop datalogger app
+### Desktop datalogger app
 
 A Windows desktop UI is available in `clientApps/adxl345_datalogger/`. It uses
 the same USB CDC protocol and CSV schema as the command-line logger, and exposes
@@ -93,7 +134,7 @@ before replacing an existing file. Sensor-event thresholds are fixed in the
 current firmware. Self-test is available while idle at 100–800 Hz or 3,200 Hz
 and displays raw deltas without assigning a pass/fail result.
 
-### Install and launch
+#### Install and launch
 
 From the project root in PowerShell:
 
@@ -118,7 +159,7 @@ py -m unittest discover -s .\adxl345_datalogger\tests -v
 Physical validation is still required for device enumeration, trigger timing,
 self-test interpretation, and high-rate capture quality.
 
-## Desktop vibration analysis app
+### Desktop vibration analysis app
 
 The offline CSV analysis UI is available in `clientApps/adxl345_analysis/`. It
 loads datalogger captures, checks their schema and sample quality, and provides
@@ -148,7 +189,7 @@ Run the analysis app tests from `clientApps\adxl345_analysis`:
 py -m unittest discover -s .\tests -v
 ```
 
-## Wire protocol, version 1
+## Firmware USB protocol reference
 
 All integer fields are little-endian. There is no text console on the CDC interface.
 
