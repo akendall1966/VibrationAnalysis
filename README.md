@@ -69,6 +69,55 @@ py ..\Testing\analyze_adxl345.py vibration.csv --start-sec 2 --end-sec 12
 
 The default 3,200 Hz ODR has a 1,600 Hz Nyquist frequency; a 10-second analysis interval gives approximately 0.1 Hz FFT-bin spacing. The spectrum is in raw counts. Remove startup/transient portions with the time options and use a known vibration source to validate frequency and amplitude before relying on measurements.
 
+## Desktop datalogger app
+
+A Windows desktop UI is available in `clientApps/adxl345_datalogger/`. It uses
+the same USB CDC protocol and CSV schema as the command-line logger, and exposes
+the firmware capabilities through the UI:
+
+- Scan serial ports and automatically probe one device using the current
+  development USB ID (`CAFE:4010`). If the board has different USB IDs or more
+  than one candidate is present, select a port manually; other serial ports
+  are not probed automatically.
+- Configure all firmware ODRs (0.1–3,200 Hz), measurement range (±2/4/8/16 g),
+  FIFO watermark, software trigger threshold, pre/post-trigger sample counts,
+  and ADXL345 event trigger sources.
+- Start continuous capture or arm a triggered capture; stop and drain buffered
+  samples to a chosen CSV file.
+- View live device/capture state, sample counters, data-loss indicators,
+  FIFO-overrun counts, trigger/device events, and self-test deltas.
+
+The app preserves raw signed XYZ counts and writes the established 13-column
+CSV format so files can be analyzed with `Testing/analyze_adxl345.py`. It asks
+before replacing an existing file. Sensor-event thresholds are fixed in the
+current firmware. Self-test is available while idle at 100–800 Hz or 3,200 Hz
+and displays raw deltas without assigning a pass/fail result.
+
+### Install and launch
+
+From the project root in PowerShell:
+
+```powershell
+py -m pip install -r .\clientApps\adxl345_datalogger\requirements.txt
+Set-Location .\clientApps
+py -m adxl345_datalogger.app
+```
+
+For setup details and first-test limitations, see
+[`clientApps/adxl345_datalogger/README.md`](clientApps/adxl345_datalogger/README.md).
+The design and feature mapping are documented in
+[`clientApps/Architecture_Proposal.md`](clientApps/Architecture_Proposal.md).
+
+Run the app's protocol and CSV tests without hardware:
+
+```powershell
+Set-Location .\clientApps
+py -m unittest discover -s .\adxl345_datalogger\tests -v
+```
+
+Physical validation is still required for device enumeration, trigger timing,
+self-test interpretation, and high-rate capture quality.
+
 ## Wire protocol, version 1
 
 All integer fields are little-endian. There is no text console on the CDC interface.
