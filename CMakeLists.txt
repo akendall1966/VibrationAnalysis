@@ -35,7 +35,11 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(VibrationAnalysis VibrationAnalysis.c )
+add_executable(VibrationAnalysis
+        VibrationAnalysis.c
+        adxl345.c
+        usb_descriptors.c
+)
 
 pico_set_program_name(VibrationAnalysis "VibrationAnalysis")
 pico_set_program_version(VibrationAnalysis "0.1")
@@ -46,7 +50,10 @@ pico_enable_stdio_usb(VibrationAnalysis 0)
 
 # Add the standard library to the build
 target_link_libraries(VibrationAnalysis
-        pico_stdlib)
+        pico_stdlib
+        hardware_spi
+        tinyusb_device
+        tinyusb_board)
 
 # Add the standard include files to the build
 target_include_directories(VibrationAnalysis PRIVATE
