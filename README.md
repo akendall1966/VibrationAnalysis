@@ -118,6 +118,36 @@ py -m unittest discover -s .\adxl345_datalogger\tests -v
 Physical validation is still required for device enumeration, trigger timing,
 self-test interpretation, and high-rate capture quality.
 
+## Desktop vibration analysis app
+
+The offline CSV analysis UI is available in `clientApps/adxl345_analysis/`. It
+loads datalogger captures, checks their schema and sample quality, and provides
+Hann-window FFT amplitude spectra, waveform plots, peak and harmonic summaries,
+and PNG export. Results use raw counts; the app does not apply calibration or
+convert values to g. Sample-index gaps and firmware loss flags remain visible,
+and a gap warning must be explicitly acknowledged before analysis proceeds.
+
+Install and launch from the project root in PowerShell:
+
+```powershell
+py -m pip install -r .\clientApps\adxl345_analysis\requirements.txt
+Set-Location .\clientApps\adxl345_analysis
+py -m adxl345_analysis.app
+```
+
+Select an interval and axes, set frequency and harmonic options, then choose
+**Analyze**. Export the visible plot or both waveform and spectrum plots as PNG.
+For the detailed feature and numerical behavior proposal, see
+[`clientApps/Analysis_App_Proposal.md`](clientApps/Analysis_App_Proposal.md);
+launch and test instructions are in
+[`clientApps/adxl345_analysis/README.md`](clientApps/adxl345_analysis/README.md).
+
+Run the analysis app tests from `clientApps\adxl345_analysis`:
+
+```powershell
+py -m unittest discover -s .\tests -v
+```
+
 ## Wire protocol, version 1
 
 All integer fields are little-endian. There is no text console on the CDC interface.
